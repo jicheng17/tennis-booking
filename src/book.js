@@ -202,6 +202,44 @@ async function findBookButton(page, dateLabel, timeLabel) {
   return null;
 }
 
+// Detects a slot card at the target date/time that the user has already reserved
+// (booked, family-booked, or in active pre-reservation). Calendar cards have
+// classes like `.cp-calendar-item.is-bookable` (still bookable) vs e.g.
+// `.cp-calendar-item.is-booked` (already yours) — combined with state spans
+// `.calendar-item-state-booked`, `-familybooking`, `-activeprereservation`.
+async function isSlotBookedByUser(page, dateLabel, timeLabel) {
+  const dateHeader = page
+    .locator('.cp-calendar-date-box')
+    .filter({ has: page.locator('.cp-calendar-date', { hasText: new RegExp(`^${dateLabel}$`) }) })
+    .first();
+  if ((await dateHeader.count()) === 0) return false;
+  const headerBox = await dateHeader.boundingBox();
+  if (!headerBox) return false;
+  const targetX = headerBox.x + headerBox.width / 2;
+
+  const cards = page.locator('.cp-calendar-item');
+  const count = await cards.count();
+  for (let i = 0; i < count; i++) {
+    const card = cards.nth(i);
+    const isBookable = await card.evaluate(el => el.classList.contains('is-bookable')).catch(() => false);
+    if (isBookable) continue;
+
+    const bookedSpan = card.locator(
+      '.calendar-item-state-booked, .calendar-item-state-familybooking, .calendar-item-state-activeprereservation'
+    );
+    if ((await bookedSpan.count()) === 0) continue;
+
+    const startText = (await card.locator('.calendar-item-start').innerText().catch(() => '')).trim();
+    if (startText !== timeLabel) continue;
+
+    const box = await card.boundingBox();
+    if (!box) continue;
+    const cardX = box.x + box.width / 2;
+    if (Math.abs(cardX - targetX) < 80) return true;
+  }
+  return false;
+}
+
 async function dismissAnyOpenModal(page) {
   for (const sel of ['button:has-text("Close")', 'button:has-text("Cancel")', 'button[aria-label="Close"]', 'button:has-text("×")']) {
     const el = page.locator(sel).filter({ visible: true }).first();
@@ -226,6 +264,10 @@ async function bookOneSlot(page, dateLabel, timeLabel, opts) {
     if (attempt < 3) await page.waitForTimeout(400);
   }
   if (!bookBtn) {
+    if (await isSlotBookedByUser(page, dateLabel, timeLabel)) {
+      log(`  ${timeLabel} on ${dateLabel} is already booked by user — skipping`);
+      return { status: 'already-booked', time: timeLabel };
+    }
     log(`  no bookable ${timeLabel} slot for ${dateLabel}`);
     return { status: 'not-available', time: timeLabel };
   }
