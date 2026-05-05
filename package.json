@@ -1,0 +1,19 @@
+{
+  "name": "kallang-tennis-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "book": "node src/book.js",
+    "dev": "DEV=true HEADLESS=false SKIP_WAIT=true node src/book.js",
+    "dry-run": "DRY_RUN=true SKIP_WAIT=true node src/book.js",
+    "telegram:test": "node src/telegram.js test"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "playwright": "^1.49.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

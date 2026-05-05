@@ -1,0 +1,55 @@
+name: Book Tennis Court
+
+on:
+  schedule:
+    # Hourly at minute 0, between 08:00 and 23:00 SGT (UTC+8).
+    # SGT 08:00 = UTC 00:00, SGT 23:00 = UTC 15:00 → UTC hours 0-15.
+    # Each run tries to book the next upcoming Thursday's 8pm + 9pm slots;
+    # if available, books and sends payment URL, otherwise sends a calendar
+    # screenshot with a "no slot" message.
+    - cron: '0 0-15 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode'
+        required: true
+        default: 'live'
+        type: choice
+        options:
+          - live
+          - dry-run
+          - dev
+
+jobs:
+  book:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Run booking
+        env:
+          KALLANG_USERNAME: ${{ secrets.KALLANG_USERNAME }}
+          KALLANG_PASSWORD: ${{ secrets.KALLANG_PASSWORD }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          HEADLESS: 'true'
+          DRY_RUN: ${{ github.event.inputs.mode == 'dry-run' && 'true' || 'false' }}
+          DEV: ${{ github.event.inputs.mode == 'dev' && 'true' || 'false' }}
+        run: npm run book
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: ignore
