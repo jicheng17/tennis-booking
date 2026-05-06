@@ -2,12 +2,13 @@ name: Book Tennis Court
 
 on:
   schedule:
-    # Hourly at minute 0, between 08:00 and 23:00 SGT (UTC+8).
+    # Hourly at minute 7, between 08:00 and 23:00 SGT (UTC+8).
     # SGT 08:00 = UTC 00:00, SGT 23:00 = UTC 15:00 → UTC hours 0-15.
-    # Each run tries to book the next upcoming Thursday's 8pm + 9pm slots;
-    # if available, books and sends payment URL, otherwise sends a calendar
-    # screenshot with a "no slot" message.
-    - cron: '0 0-15 * * *'
+    # Minute :07 (not :00) avoids GitHub Actions top-of-hour congestion which
+    # silently drops scheduled runs. Each run tries to book the next upcoming
+    # Thursday's 8pm + 9pm slots; if available, books and sends payment URL,
+    # otherwise sends a calendar screenshot with a "no slot" message.
+    - cron: '7 0-15 * * *'
   workflow_dispatch:
     inputs:
       mode:
